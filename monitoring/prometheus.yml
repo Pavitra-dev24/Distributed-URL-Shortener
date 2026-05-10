@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:8000']
+
+  - job_name: 'shortener'
+    static_configs:
+      - targets: ['shortener:8001']
+
+  - job_name: 'redirect'
+    static_configs:
+      - targets: ['redirect:8002']
+
+  - job_name: 'storage-shard-0'
+    static_configs:
+      - targets: ['storage-shard-0:8010']
+
+  - job_name: 'storage-shard-1'
+    static_configs:
+      - targets: ['storage-shard-1:8010']

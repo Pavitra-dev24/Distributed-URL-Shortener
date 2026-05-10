@@ -1,0 +1,114 @@
+version: "3.9"
+
+networks:
+  backend:
+
+volumes:
+  redis-data:
+  shard0-data:
+  shard1-data:
+  prometheus-data:
+  grafana-data:
+
+services:
+
+  redis:
+    image: redis:7.2-alpine
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    networks: [backend]
+
+  storage-shard-0:
+    build:
+      context: ./services/storage-node
+    environment:
+      SHARD_ID: shard-0
+      DB_PATH: /data/shard-0.db
+    volumes:
+      - shard0-data:/data
+    networks: [backend]
+    restart: unless-stopped
+
+  storage-shard-1:
+    build:
+      context: ./services/storage-node
+    environment:
+      SHARD_ID: shard-1
+      DB_PATH: /data/shard-1.db
+    volumes:
+      - shard1-data:/data
+    networks: [backend]
+    restart: unless-stopped
+
+  shortener:
+    build:
+      context: ./services/shortener
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_NODES: storage-shard-0:8010,storage-shard-1:8010
+      ANALYTICS_STREAM: analytics:events
+      BASE_URL: http://localhost:8000
+    depends_on: [redis, storage-shard-0, storage-shard-1]
+    networks: [backend]
+    restart: unless-stopped
+
+  redirect:
+    build:
+      context: ./services/redirect
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      SHORTENER_URL: http://shortener:8001
+      ANALYTICS_STREAM: analytics:events
+    depends_on: [redis, shortener]
+    networks: [backend]
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      SHORTENER_URL: http://shortener:8001
+      REDIRECT_URL: http://redirect:8002
+    depends_on: [shortener, redirect]
+    networks: [backend]
+    restart: unless-stopped
+
+  analytics-worker:
+    build:
+      context: ./services/analytics-worker
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      ANALYTICS_STREAM: analytics:events
+      CONSUMER_NAME: worker-0
+    depends_on: [redis]
+    networks: [backend]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.0
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks: [backend]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+    networks: [backend]
