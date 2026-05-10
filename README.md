@@ -110,14 +110,3 @@ curl -L http://localhost:8000/r/<code>
 # Grafana dashboards → http://localhost:3000  (admin / admin)
 # Prometheus        → http://localhost:9090
 ```
-
----
-
-## Resume Bullet Points
-
-> **Distributed URL Shortener** | Python · Redis · SQLite · Docker  
-> Designed and built a distributed URL shortening system across 5 microservices using a **consistent hashing ring** (100 virtual nodes/shard) to route writes to **sharded SQLite replicas** with async secondary replication and idempotent upserts.
-
-> Built an **eventually consistent analytics pipeline** using **Redis Streams consumer groups** with at-least-once delivery, explicit ACK, and a **dead-letter queue** for events exceeding retry limits; click events are decoupled from the hot redirect path.
-
-> Implemented a **cache-aside read path** (Redis → shard fallback), **exponential backoff retries** in the API gateway, and **SQLite WAL mode** for concurrent shard reads; deployed the full system with Docker Compose alongside Prometheus and Grafana for observability.
